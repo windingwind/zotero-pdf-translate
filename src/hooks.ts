@@ -110,6 +110,8 @@ async function onMainWindowUnload(win: Window): Promise<void> {
 }
 
 function onShutdown(): void {
+  addon.data.translate.services.cancelActiveSecondPass();
+  addon.data.translate.queue.forEach((task) => task.secondPass?.cancel?.());
   ztoolkit.unregisterAll();
   Zotero.getMainWindows().forEach((win) => {
     onMainWindowUnload(win);
@@ -203,7 +205,7 @@ async function onTranslate(...data: any) {
   let task = undefined;
   let options = {};
   if (data.length === 1) {
-    if (data[0].raw) {
+    if (data[0]?.raw) {
       task = data[0];
     } else {
       options = data[0];
@@ -231,17 +233,21 @@ function onReaderPopupShow(
   event: _ZoteroTypes.Reader.EventParams<"renderTextSelectionPopup">,
 ) {
   const selection = addon.data.translate.selectedText;
-  const task = getLastTranslateTask();
+  const task = getLastTranslateTask({ type: "text" });
   if (task?.raw === selection) {
+    addon.data.popup.activeTaskId = task.id;
     buildReaderPopup(event);
     addon.hooks.onReaderPopupRefresh();
     return;
   }
-  addTranslateTask(selection, event.reader.itemID);
+  const newTask = addTranslateTask(selection, event.reader.itemID);
+  if (newTask) {
+    addon.data.popup.activeTaskId = newTask.id;
+  }
   buildReaderPopup(event);
   addon.hooks.onReaderPopupRefresh();
-  if (getPref("enableAuto")) {
-    addon.hooks.onTranslate();
+  if (newTask && getPref("enableAuto")) {
+    addon.hooks.onTranslate(newTask);
   }
 }
 

@@ -8,6 +8,11 @@ import {
   validateServiceSecret,
 } from "../utils/secret";
 import { createServiceSettingsDialog } from "../utils";
+import {
+  SECOND_PASS_OFF,
+  menuValueToServiceId,
+  serviceIdToMenuValue,
+} from "../utils/secondPass";
 import { services } from "./services";
 
 export function registerPrefsWindow() {
@@ -97,6 +102,54 @@ function buildPrefsPane() {
       ],
     },
     doc.querySelector(`#${makeId("wordServices-placeholder")}`)!,
+  );
+
+  const sentenceServices = services.getAllServicesWithType("sentence");
+  ztoolkit.UI.replaceElement(
+    {
+      tag: "menulist",
+      id: makeId("secondPassService"),
+      attributes: {
+        value: serviceIdToMenuValue(getPref("secondPassService") as string),
+        native: "true",
+      },
+      listeners: [
+        {
+          type: "command",
+          listener: (event: Event) => {
+            services.setSecondPassService(
+              menuValueToServiceId((event.currentTarget as XUL.MenuList).value),
+              { persist: true },
+            );
+          },
+        },
+      ],
+      styles: {
+        maxWidth: "250px",
+      },
+      children: [
+        {
+          tag: "menupopup",
+          children: [
+            {
+              tag: "menuitem",
+              attributes: {
+                label: "",
+                value: SECOND_PASS_OFF,
+              },
+            },
+            ...sentenceServices.map((service) => ({
+              tag: "menuitem",
+              attributes: {
+                label: services.getServiceNameByID(service.id),
+                value: service.id,
+              },
+            })),
+          ],
+        },
+      ],
+    },
+    doc.querySelector(`#${makeId("secondPassService-placeholder")}`)!,
   );
 
   ztoolkit.UI.replaceElement(
@@ -388,12 +441,13 @@ function onPrefsEvents(type: string, fromElement: boolean = true) {
       break;
     case "setSentenceService":
       {
-        setPref(
-          "translateSource",
-          (
-            doc.querySelector(`#${makeId("sentenceServices")}`) as XUL.MenuList
-          ).getAttribute("value")!,
-        );
+        const serviceId = (
+          doc.querySelector(`#${makeId("sentenceServices")}`) as XUL.MenuList
+        ).value;
+        if (!serviceId) {
+          break;
+        }
+        services.setPrimaryService(serviceId, { persist: true });
         onPrefsEvents("setSentenceSecret", fromElement);
         addon.hooks.onReaderTabPanelRefresh();
       }
@@ -436,9 +490,8 @@ function onPrefsEvents(type: string, fromElement: boolean = true) {
         const statusButton = doc.querySelector(
           `#${makeId("sentenceServicesStatus")}`,
         ) as XUL.Button;
-        const service =
-          addon.data.translate.services.getServiceById(serviceId)!;
-        if (service.config) {
+        const service = addon.data.translate.services.getServiceById(serviceId);
+        if (service?.config) {
           statusButton.hidden = false;
           statusButton.label = getString("service-dialog-config");
           statusButton.onclick = (ev) => {
@@ -451,12 +504,13 @@ function onPrefsEvents(type: string, fromElement: boolean = true) {
       break;
     case "setWordService":
       {
-        setPref(
-          "dictSource",
-          (
-            doc.querySelector(`#${makeId("wordServices")}`) as XUL.MenuList
-          ).getAttribute("value")!,
-        );
+        const serviceId = (
+          doc.querySelector(`#${makeId("wordServices")}`) as XUL.MenuList
+        ).value;
+        if (!serviceId) {
+          break;
+        }
+        setPref("dictSource", serviceId);
         onPrefsEvents("setWordSecret", fromElement);
       }
       break;
@@ -497,23 +551,25 @@ function onPrefsEvents(type: string, fromElement: boolean = true) {
       break;
     case "setSourceLanguage":
       {
-        setPref(
-          "sourceLanguage",
-          (
-            doc.querySelector(`#${makeId("langfrom")}`) as XUL.MenuList
-          ).getAttribute("value")!,
-        );
+        const language = (
+          doc.querySelector(`#${makeId("langfrom")}`) as XUL.MenuList
+        ).value;
+        if (!language) {
+          break;
+        }
+        setPref("sourceLanguage", language);
         addon.hooks.onReaderTabPanelRefresh();
       }
       break;
     case "setTargetLanguage":
       {
-        setPref(
-          "targetLanguage",
-          (
-            doc.querySelector(`#${makeId("langto")}`) as XUL.MenuList
-          ).getAttribute("value")!,
-        );
+        const language = (
+          doc.querySelector(`#${makeId("langto")}`) as XUL.MenuList
+        ).value;
+        if (!language) {
+          break;
+        }
+        setPref("targetLanguage", language);
         addon.hooks.onReaderTabPanelRefresh();
       }
       break;
