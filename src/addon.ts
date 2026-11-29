@@ -25,6 +25,7 @@ class Addon {
     };
     popup: {
       currentPopup: HTMLDivElement | null;
+      activeTaskId: string;
     };
     translate: {
       selectedText: string;
@@ -36,6 +37,8 @@ class Addon {
       services: TranslationServices;
       cachedSourceLanguage: Record<number, string>;
       refreshTick: string;
+      sessionTranslateSource?: string;
+      sessionSecondPassService?: string;
     };
   };
   // Lifecycle hooks
@@ -52,7 +55,7 @@ class Addon {
       locale: {},
       prefs: { window: null },
       panel: { tabOptionId: "", activePanels: {}, windowPanel: null },
-      popup: { currentPopup: null },
+      popup: { currentPopup: null, activeTaskId: "" },
       translate: {
         selectedText: "",
         concatKey: false,
@@ -63,6 +66,8 @@ class Addon {
         services,
         cachedSourceLanguage: {},
         refreshTick: "",
+        sessionTranslateSource: undefined,
+        sessionSecondPassService: undefined,
       },
     };
     this.hooks = hooks;

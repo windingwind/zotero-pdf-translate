@@ -74,6 +74,14 @@ const translate = <TranslateService["translate"]>async function (data) {
     headers: {
       "Content-Type": "application/json",
     },
+    cancellerReceiver: (cancel: () => void) => data.registerCancel?.(cancel),
+    ...(data.silent
+      ? {
+          timeout: 90000,
+          errorDelayIntervals: [1500, 3000],
+          errorDelayMax: 5000,
+        }
+      : {}),
     body: JSON.stringify({
       contents: [
         {
