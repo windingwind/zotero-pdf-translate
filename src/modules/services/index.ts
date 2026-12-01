@@ -3,6 +3,9 @@ import {
   getString,
   getPref,
   getLastTranslateTask,
+  invalidateTranslateTask,
+  startTranslateTaskRun,
+  updateTranslateTaskRaw,
   sanitizeTaskForLog,
   TranslateTask,
   TranslateTaskRunner,
@@ -252,6 +255,9 @@ export class TranslationServices {
       ztoolkit.log("skipped empty");
       return false;
     }
+    const originalTask = task;
+    const run = startTranslateTaskRun(originalTask);
+    task = run.task;
     task.status = "processing" as TranslateTask["status"];
     // Check whether item language is in disabled languages list
     let disabledByItemLanguage = false;
@@ -275,6 +281,7 @@ export class TranslationServices {
       ztoolkit.log("disabledByItemLanguage");
       return false;
     }
+    task.extraTasks.forEach(invalidateTranslateTask);
     // Remove possible translation results (for annotations).
     const splitChar = (getPref("splitChar") as string).trim();
     // /🔤[^🔤]*🔤/g
@@ -284,6 +291,7 @@ export class TranslationServices {
         : new RegExp(`${splitChar}[^${splitChar}]*${splitChar}`, "g");
     task.raw = task.raw.replace(regex, "");
     task.result = "";
+    task.audio = [];
     // Display raw
     if (!noDisplay) {
       addon.api.getTemporaryRefreshHandler()();
@@ -318,6 +326,12 @@ export class TranslationServices {
     }
 
     if (!cacheHit) {
+      task.extraTasks.forEach((extraTask) =>
+        updateTranslateTaskRaw(extraTask, task.raw),
+      );
+      if (!noDisplay && task.extraTasks.length) {
+        addon.api.getTemporaryRefreshHandler()();
+      }
       // Get task service
       const service = this.getServiceById(task.service);
       if (!service) {
@@ -329,6 +343,9 @@ export class TranslationServices {
       // Run task
       const runner = new TranslateTaskRunner(service.translate);
       await runner.run(task);
+      if (!run.isCurrent()) {
+        return false;
+      }
 
       // Apply strip empty lines if enabled
       const stripEnabled = getPref("stripEmptyLines") as boolean;
@@ -360,25 +377,26 @@ export class TranslationServices {
         task.status = "fail";
       }
 
-      // Run extra tasks. Do not wait.
-      if (task.extraTasks?.length) {
-        Promise.all(
-          task.extraTasks.map((extraTask) => {
-            return this.runTranslationTask(extraTask, {
-              noCheckZoteroItemLanguage,
-              noDisplay: true,
-            });
-          }),
-        ).then(() => {
-          addon.hooks.onReaderTabPanelRefresh();
-        });
-      }
       // Try candidate services if current run fails
       if (task.status === "fail" && task.candidateServices.length > 0) {
         task.service = task.candidateServices.shift()!;
         task.status = "waiting";
-        return await this.runTranslationTask(task, options);
+        return await this.runTranslationTask(originalTask, options);
       } else {
+        // Run extra tasks. Do not wait.
+        if (task.extraTasks?.length) {
+          Promise.all(
+            task.extraTasks.map((extraTask) => {
+              return this.runTranslationTask(extraTask, {
+                noCheckZoteroItemLanguage,
+                noDisplay: true,
+                noCache,
+              });
+            }),
+          ).then(() => {
+            addon.hooks.onReaderTabPanelRefresh();
+          });
+        }
         // Display result
         if (!noDisplay) {
           addon.api.getTemporaryRefreshHandler()();

@@ -77,6 +77,8 @@ export function updateReaderPopup() {
       },
       audiobox,
     );
+  } else {
+    updateHidden(audiobox, true);
   }
 
   if (task.audio.length > 0 && getPref("showPlayBtn") && getPref("autoPlay")) {

@@ -6,6 +6,7 @@ import {
   addTranslateTask,
   autoDetectLanguage,
   getLastTranslateTask,
+  updateTranslateTaskRaw,
   putTranslateTaskAtHead,
 } from "../utils/task";
 import type { TranslationServices } from "../modules/services";
@@ -185,7 +186,11 @@ export class TranslatorPanel extends PluginCEBase {
       }
       const reverseRawResult = getPref("rawResultOrder");
       if (!reverseRawResult) {
-        task.raw = (e.target as HTMLTextAreaElement).value;
+        const raw = (e.target as HTMLTextAreaElement).value;
+        if (task.raw !== raw) {
+          updateTranslateTaskRaw(task, raw);
+          (this._queryID("result-text") as XUL.Textbox).value = "";
+        }
       } else {
         task.result = (e.target as HTMLTextAreaElement).value;
       }
@@ -211,7 +216,11 @@ export class TranslatorPanel extends PluginCEBase {
       if (!reverseRawResult) {
         task.result = (e.target as HTMLTextAreaElement).value;
       } else {
-        task.raw = (e.target as HTMLTextAreaElement).value;
+        const raw = (e.target as HTMLTextAreaElement).value;
+        if (task.raw !== raw) {
+          updateTranslateTaskRaw(task, raw);
+          (this._queryID("raw-text") as XUL.Textbox).value = "";
+        }
       }
       putTranslateTaskAtHead(task.id);
     });
@@ -238,11 +247,7 @@ export class TranslatorPanel extends PluginCEBase {
     this._queryID("clear-concat")?.addEventListener("command", () => {
       const task = getLastTranslateTask();
       if (task) {
-        task.raw = "";
-        task.result = "";
-        task.extraTasks.forEach((t) => {
-          t.result = "";
-        });
+        updateTranslateTaskRaw(task, "");
         this._addon.hooks.onReaderTabPanelRefresh();
       }
     });

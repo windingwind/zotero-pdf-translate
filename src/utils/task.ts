@@ -98,6 +98,44 @@ export type TranslateTaskProcessor = (
 
 export class TranslateError extends Error {}
 
+// Tasks are shared by the separately bundled main plugin and panel.
+type VersionedTranslateTask = TranslateTask & { runVersion?: number };
+
+export function invalidateTranslateTask(task: TranslateTask) {
+  const versioned: VersionedTranslateTask = task;
+  versioned.runVersion = (versioned.runVersion ?? 0) + 1;
+}
+
+export function updateTranslateTaskRaw(task: TranslateTask, raw: string) {
+  for (const current of [task, ...task.extraTasks]) {
+    invalidateTranslateTask(current);
+    current.raw = raw;
+    current.result = "";
+    current.audio = [];
+    current.status = "waiting";
+  }
+}
+
+export function startTranslateTaskRun(task: TranslateTask) {
+  const versioned: VersionedTranslateTask = task;
+  invalidateTranslateTask(task);
+  const version = versioned.runVersion;
+  let raw = task.raw;
+  const isCurrent = () => versioned.runVersion === version && task.raw === raw;
+  const snapshot = { ...task, audio: [...task.audio] };
+  const runTask = new Proxy(snapshot, {
+    set(target, property, value) {
+      Reflect.set(target, property, value);
+      if (isCurrent()) {
+        Reflect.set(task, property, value);
+        if (property === "raw") raw = value;
+      }
+      return true;
+    },
+  });
+  return { task: runTask, isCurrent };
+}
+
 function maskAccessToken(token: string): string {
   if (!token) return token;
 
@@ -205,9 +243,7 @@ export function addTranslateTask(
       (getPref("enableConcatKey") && addon.data.translate.concatKey));
   const lastTask = getLastTranslateTask({ type: "text" });
   if (isConcatMode && lastTask) {
-    lastTask.raw += " " + raw;
-    lastTask.extraTasks.forEach((extraTask) => (extraTask.raw += " " + raw));
-    lastTask.status = "waiting";
+    updateTranslateTaskRaw(lastTask, lastTask.raw + " " + raw);
     putTranslateTaskAtHead(lastTask.id);
     return;
   }
