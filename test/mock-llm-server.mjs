@@ -101,9 +101,11 @@ const server = http.createServer(async (req, res) => {
         ],
       },
     ];
+    res.write(": keepalive\n\n");
     for (const data of events) {
       res.write(`data: ${JSON.stringify(data)}\n\n`);
       await delay(30);
+      res.write(": keepalive\n\n");
     }
     res.write("data: [DONE]\n\n");
   }
