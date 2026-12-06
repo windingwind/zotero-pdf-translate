@@ -212,7 +212,7 @@ const gptTranslate = async function (
   const refreshHandler = addon.api.getTemporaryRefreshHandler({ task: data });
 
   //It takes some time to translate, so set the text to "Translating" before the request
-  if (streamMode === false) {
+  if (streamMode === false && !data.silent) {
     data.result = getString("status-translating");
     refreshHandler();
   }
@@ -225,73 +225,107 @@ const gptTranslate = async function (
     let preLength = 0;
     let result = "";
     let buffer = ""; // Buffer to store incomplete JSON fragments
-    xmlhttp.onprogress = (e: any) => {
-      // Only concatenate the new strings
-      const newResponse = e.target.response.slice(preLength);
+    const processChunk = (target: XMLHttpRequest, flush: boolean) => {
+      const response = String(target.response || "");
+      const newResponse = response.slice(preLength);
+      preLength = response.length;
 
-      // Handle both OpenAI SSE format and Ollama native streaming
-      let dataArray;
-      const hasSseData = /(^|\n)data:/.test(newResponse);
-      if (hasSseData) {
-        // OpenAI SSE format
-        // Prepend buffer from previous incomplete chunk
-        const fullResponse = buffer + newResponse;
-        if (lineBasedSse) {
-          // Responses/Anthropic APIs have "event:" lines, need line-by-line
-          // parsing
+      const fullResponse = buffer + newResponse;
+      buffer = "";
+
+      if (fullResponse.trim()) {
+        // Handle both OpenAI SSE format and Ollama native streaming
+        const hasSseData = /(^|\n)data:/.test(fullResponse);
+        let dataArray: string[];
+        if (hasSseData) {
+          if (lineBasedSse) {
+            // Responses/Anthropic APIs have "event:" lines, need line-by-line
+            // parsing
+            const lines = fullResponse.split("\n");
+            if (!flush && !fullResponse.endsWith("\n")) {
+              buffer = lines.pop() ?? "";
+            }
+            dataArray = lines
+              .filter((line: string) => line.startsWith("data:"))
+              .map((line: string) => line.slice(5).trimStart());
+          } else {
+            // Chat Completions format: simple split works
+            dataArray = fullResponse.split("data:");
+          }
+        } else {
+          // Ollama native format - each line is a JSON object
           dataArray = fullResponse
             .split("\n")
-            .filter((line: string) => line.startsWith("data:"))
-            .map((line: string) => line.slice(5).trimStart());
-        } else {
-          // Chat Completions format: simple split works
-          dataArray = fullResponse.split("data:");
+            .filter((line: string) => line.trim());
         }
-        buffer = ""; // Reset buffer
-      } else {
-        // Ollama native format - each line is a JSON object
-        const fullResponse = buffer + newResponse;
-        dataArray = fullResponse
-          .split("\n")
-          .filter((line: string) => line.trim());
-        buffer = ""; // Reset buffer
+
+        for (let i = 0; i < dataArray.length; i++) {
+          const chunk = dataArray[i];
+          const trimmed = chunk.trim();
+          if (!trimmed) {
+            if (
+              !flush &&
+              hasSseData &&
+              !lineBasedSse &&
+              i === dataArray.length - 1 &&
+              !chunk.endsWith("\n")
+            ) {
+              buffer = "data:" + chunk;
+            }
+            continue;
+          }
+          if (trimmed === "[DONE]") continue;
+
+          try {
+            const obj = JSON.parse(chunk);
+            const { content, finished } = useResponsesApi
+              ? parseResponsesApiStreamResponse(obj)
+              : parseStreamResponse(obj);
+
+            result += content;
+            if (finished) {
+              break;
+            }
+          } catch {
+            // If parsing fails and this is the last item, it might be incomplete
+            // Save it to buffer for next iteration
+            // https://github.com/windingwind/zotero-pdf-translate/issues/1304
+            if (!flush && i === dataArray.length - 1) {
+              buffer = hasSseData ? "data:" + chunk : chunk;
+            }
+            continue;
+          }
+        }
       }
 
-      for (let i = 0; i < dataArray.length; i++) {
-        const data = dataArray[i];
-        if (!data.trim()) continue;
-
+      // Some OpenAI-compatible relays ignore `stream: true` and return a single
+      // JSON payload without SSE framing. Fall back to non-stream parsing on load.
+      if (flush && !result && response.trim().startsWith("{")) {
         try {
-          const obj = JSON.parse(data);
-          const { content, finished } = useResponsesApi
-            ? parseResponsesApiStreamResponse(obj)
-            : parseStreamResponse(obj);
-
-          result += content;
-          if (finished) {
-            break;
-          }
+          const obj = JSON.parse(response);
+          result = useResponsesApi
+            ? parseResponsesApiNonStreamResponse(obj)
+            : parseNonStreamResponse(obj);
         } catch {
-          // If parsing fails and this is the last item, it might be incomplete
-          // Save it to buffer for next iteration
-          // https://github.com/windingwind/zotero-pdf-translate/issues/1304
-          if (i === dataArray.length - 1) {
-            buffer = hasSseData ? "data:" + data : data;
-          }
-          continue;
+          // ignore
         }
       }
 
       // Clear timeouts caused by stream transfers
-      if (e.target.timeout) {
-        e.target.timeout = 0;
+      if (target.timeout) {
+        target.timeout = 0;
       }
 
       // Remove \n\n from the beginning of the data
       data.result = stripThinkingTags(result.replace(/^\n\n/, ""));
-      preLength = e.target.response.length;
-
       refreshHandler();
+    };
+
+    xmlhttp.onprogress = (e: any) => {
+      processChunk(e.target as XMLHttpRequest, false);
+    };
+    xmlhttp.onload = () => {
+      processChunk(xmlhttp, true);
     };
   };
 
@@ -386,6 +420,14 @@ const gptTranslate = async function (
     headers: requestHeaders,
     body: JSON.stringify(requestBody),
     responseType: "text",
+    cancellerReceiver: (cancel: () => void) => data.registerCancel?.(cancel),
+    ...(data.silent
+      ? {
+          timeout: 90000,
+          errorDelayIntervals: [1500, 3000],
+          errorDelayMax: 5000,
+        }
+      : {}),
     requestObserver: (xmlhttp: XMLHttpRequest) => {
       if (streamMode) {
         streamCallback(xmlhttp);

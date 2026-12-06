@@ -22,6 +22,7 @@ export interface TranslateTask {
    * Translation result or error info.
    */
   result: string;
+  primaryResult?: string;
   /**
    * Audio resources.
    */
@@ -80,6 +81,10 @@ export interface TranslateTask {
    */
   silent?: boolean;
   /**
+   * Registers the underlying HTTP request abort callback.
+   */
+  registerCancel?: (cancel: () => void) => void;
+  /**
    * Caller identifier.
    *
    * This is for translate service provider to identify the caller.
@@ -90,6 +95,28 @@ export interface TranslateTask {
    * If the task is once processed.
    */
   processed?: boolean;
+  /**
+   * Secondary pass state.
+   *
+   * The main translation is shown first; when the secondary pass succeeds its
+   * result silently replaces the main result.
+   */
+  secondPass?: {
+    service: string;
+    requestID: string;
+    raw: string;
+    status: "processing" | "success" | "fail";
+    result?: string;
+    /**
+     * Cancels the in-flight secondary request when the selection changes.
+     */
+    cancel?: () => void;
+    /**
+     * Whether failures should be reported to the user.
+     * Set for explicit service switches, not for automatic second passes.
+     */
+    notify?: boolean;
+  };
 }
 
 export type TranslateTaskProcessor = (
@@ -117,9 +144,14 @@ function maskAccessToken(token: string): string {
 }
 
 export function sanitizeTaskForLog(task: TranslateTask): TranslateTask {
+  const { registerCancel: _registerCancel, ...rest } = task;
+  const { cancel: _cancel, ...secondPass } = task.secondPass ?? {};
   return {
-    ...task,
+    ...rest,
     ...(task.secret ? { secret: maskAccessToken(task.secret) } : {}),
+    ...(task.secondPass
+      ? { secondPass: secondPass as TranslateTask["secondPass"] }
+      : {}),
     extraTasks: (task.extraTasks ?? []).map((extraTask) =>
       sanitizeTaskForLog(extraTask),
     ) as TranslateTask["extraTasks"],
@@ -208,8 +240,11 @@ export function addTranslateTask(
     lastTask.raw += " " + raw;
     lastTask.extraTasks.forEach((extraTask) => (extraTask.raw += " " + raw));
     lastTask.status = "waiting";
+    lastTask.secondPass?.cancel?.();
+    lastTask.secondPass = undefined;
+    lastTask.primaryResult = undefined;
     putTranslateTaskAtHead(lastTask.id);
-    return;
+    return lastTask;
   }
   // Create a new task
   const newTask: TranslateTask = {
@@ -334,6 +369,9 @@ export function addTranslateAbstractTask(
 const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 
 function setDefaultService(task: TranslateTask) {
+  const primaryService =
+    addon.data.translate.sessionTranslateSource ||
+    (getPref("translateSource") as string);
   if (getPref("enableDict")) {
     let wordCount = 0;
     for (const s of segmenter.segment(task.raw.trim())) {
@@ -347,12 +385,12 @@ function setDefaultService(task: TranslateTask) {
     }
     if (wordCount === 1) {
       task.service = getPref("dictSource") as string;
-      task.candidateServices.push(getPref("translateSource") as string);
+      task.candidateServices.push(primaryService);
     } else {
-      task.service = getPref("translateSource") as string;
+      task.service = primaryService;
     }
   } else {
-    task.service = getPref("translateSource") as string;
+    task.service = primaryService;
   }
 
   task.service =
@@ -400,6 +438,30 @@ export function getLastTranslateTask<
     i--;
   }
   return undefined;
+}
+
+export function getTranslateTaskById(id: string) {
+  if (!id) {
+    return undefined;
+  }
+  // @ts-ignore - Plugin instance is not typed
+  const queue = (Zotero[config.addonInstance] as Addon).data.translate.queue;
+  return queue.find((task) => task.id === id);
+}
+
+/** Return the task whose result should be shown in the current popup. */
+export function getActiveTextTask() {
+  // @ts-ignore - Plugin instance is not typed
+  const addon = Zotero[config.addonInstance] as Addon;
+  const active = getTranslateTaskById(addon.data.popup.activeTaskId);
+  const latest = getLastTranslateTask({ type: "text" });
+  if (
+    active?.type === "text" &&
+    (addon.data.popup.currentPopup?.isConnected || active.id === latest?.id)
+  ) {
+    return active;
+  }
+  return latest;
 }
 
 /**
