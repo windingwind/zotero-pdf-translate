@@ -108,6 +108,7 @@ The default service is Google Translate. Currently, we support:
 | NLLB                           | No **[Require config]**       | [nllb-api](https://github.com/winstxnhdw/nllb-api?tab=readme-ov-file#self-hosting) or [NLLB Serve](https://github.com/thammegowda/nllb-serve?tab=readme-ov-file#setup)                     |
 | Pot                            | No **[Require config]**       | [Pot](https://github.com/pot-app/pot-desktop) _Translate results show in Pot_                                                                                                              |
 | Huoshan                        | Yes                           | [50+](https://www.volcengine.com/docs/4640/127681)                                                                                                                                         |
+| Huoshan MATX                   | Yes                           | [32 languages](https://docs.volcengine.com/docs/doubao-voice/machine-translation-large-model-api-access-documentation?lang=zh)                                                             |
 | Volcengine Web                 | No **[Free]**                 | [en, zh, and more (auto-detect, web version)](https://translate.volcengine.com/)                                                                                                           |
 | Youdao Zhiyun                  | Yes                           | [100+](https://ai.youdao.com/DOCSIRMA/html/trans/api/wbfy/index.html)                                                                                                                      |
 | Youdao LLM                     | Yes                           | [LLM-based](https://ai.youdao.com/DOCSIRMA/html/trans/api/dmxfy/index.html)(en-zh)                                                                                                         |
@@ -136,6 +137,12 @@ Google does not require a secret, but you can put your own API URL in the secret
 **Huoshan**  
 Apply [here](https://www.volcengine.com/docs/4640/65067).  
 The secret format is `accessKeyId#accessKeySecret`
+
+**Volcengine Machine Translation Large Model / 火山机器翻译大模型**
+
+Enable `volc.speech.mt` following the [official documentation](https://docs.volcengine.com/docs/doubao-voice/machine-translation-large-model-api-access-documentation?lang=zh). In the Secret field, enter an API Key from the new console or `AppId#AccessKey` from the old console. The service uses Zotero's source and target languages by default; enable “Let Volcengine detect the source language” to delegate source detection. Each selection is sent in one request with a limit of 1024 tokens.
+
+按官方文档开通 `volc.speech.mt` 资源权限，在「密钥」栏填写新版控制台的 API Key 或旧版控制台的 `AppId#AccessKey`。默认使用 Zotero 的源语言和目标语言；可开启「由火山自动识别源语言」。每个选区发一次请求，最多 1024 tokens。
 
 **Youdao Zhiyun Translate 有道智云**  
 Apply [here](https://ai.youdao.com/login.s).  
