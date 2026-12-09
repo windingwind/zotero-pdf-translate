@@ -9,7 +9,7 @@ pref-basic-enablePopup =
 pref-basic-enableHidePopupTextarea =
     .label = إخفاء مربع النص في النافذة المنبثقة
 pref-basic-annotationTranslationInComment =
-    .label = حفظ الترجمة في تعليق التعليق التوضيحي
+    .label = حفظ الترجمة في حقل التعليق ضمن التعليق التوضيحي
 pref-basic-annotationTranslationInBody =
     .label = حفظ الترجمة في نص التعليق التوضيحي
 pref-basic-annotationTranslationInBodyBeforeText =
@@ -59,7 +59,7 @@ pref-service-manageKeys-hint =
 pref-service-renameServices =
     .label = إعادة تسمية خدمات Custom GPT🗝️
 pref-service-renameServices-hint =
-    .value = عرض الخدمات لإعادة تسميتها أو لعرض الربط بينها:
+    .value = عرض الخدمات لإعادة تسميتها أو الاطلاع على ربطها:
 
 pref-interface = واجهة المستخدم
 
@@ -103,7 +103,7 @@ pref-interface-showItemBoxAbstractTranslation =
 pref-interface-keepWindowTop =
     .label = النافذة المستقلة: إبقاء النافذة في المقدمة
 pref-interface-keepPopupSize =
-    .label = النافذة المنبثقة: تذكّر الحجم
+    .label = النافذة المنبثقة: تذكُّر الحجم
 
 pref-advanced = متقدم
 
