@@ -104,6 +104,14 @@ const translate = <TranslateService["translate"]>async function (data) {
     headers: headers,
     body: JSON.stringify(requestBody),
     responseType: "text",
+    cancellerReceiver: (cancel: () => void) => data.registerCancel?.(cancel),
+    ...(data.silent
+      ? {
+          timeout: 90000,
+          errorDelayIntervals: [1500, 3000],
+          errorDelayMax: 5000,
+        }
+      : {}),
     requestObserver: (xmlhttp: XMLHttpRequest) => {
       if (stream) {
         let preLength = 0;

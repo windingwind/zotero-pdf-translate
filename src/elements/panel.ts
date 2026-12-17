@@ -3,8 +3,14 @@ import { PluginCEBase } from "./base";
 import { getPref, setPref } from "../utils/prefs";
 import { LANG_CODE } from "../utils/config";
 import {
+  SECOND_PASS_OFF,
+  menuValueToServiceId,
+  serviceIdToMenuValue,
+} from "../utils/secondPass";
+import {
   addTranslateTask,
   autoDetectLanguage,
+  getActiveTextTask,
   getLastTranslateTask,
   putTranslateTaskAtHead,
 } from "../utils/task";
@@ -28,6 +34,18 @@ export class TranslatorPanel extends PluginCEBase {
   }
 
   get content() {
+    const serviceItems = services
+      .getAllServicesWithType("sentence")
+      .map(({ id }) => {
+        const name = services.getServiceNameByID(id);
+        const label = name
+          .replaceAll("&", "&amp;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+        return `<menuitem label="${label}" value="${id}" />`;
+      })
+      .join("\n");
     return this._parseContentID(
       MozXULElement.parseXULToFragment(`
 <linkset>
@@ -40,13 +58,13 @@ export class TranslatorPanel extends PluginCEBase {
 <hbox id="engine" align="center">
   <menulist id="services" native="true">
     <menupopup>
-      ${services
-        .getAllServicesWithType("sentence")
-        .map((service) => {
-          const customName = services.getServiceNameByID(service.id);
-          return `<menuitem label="${customName}" value="${service.id}" />`;
-        })
-        .join("\n")}
+      ${serviceItems}
+    </menupopup>
+  </menulist>
+  <menulist id="second-pass-service" native="true" value="${SECOND_PASS_OFF}" data-l10n-id="secondPassService">
+    <menupopup>
+      <menuitem label="" value="${SECOND_PASS_OFF}" />
+      ${serviceItems}
     </menupopup>
   </menulist>
   <button id="translate" data-l10n-id="translate" />
@@ -111,24 +129,28 @@ export class TranslatorPanel extends PluginCEBase {
 
   init(): void {
     // Services
-    this._queryID("services")?.addEventListener("command", (e) => {
-      const newService = (e.target as XUL.MenuList).value;
-      setPref("translateSource", newService);
-      this._addon.hooks.onReaderTabPanelRefresh();
-      const data = getLastTranslateTask();
-      if (!data) {
-        return;
-      }
-      data.service = newService;
-      this._addon.hooks.onTranslate(undefined, {
-        noCheckZoteroItemLanguage: true,
+    this._queryID("services")?.addEventListener("command", (event) => {
+      const service = (event.currentTarget as XUL.MenuList).value;
+      if (!service) return;
+      this._addon.data.translate.services.setPrimaryService(service, {
+        persist: false,
       });
+      this._addon.hooks.onReaderTabPanelRefresh();
+      const task = getActiveTextTask();
+      if (task) {
+        task.service = service;
+        this._addon.hooks.onTranslate(task, {
+          noCheckZoteroItemLanguage: true,
+          noCache: true,
+        });
+      }
     });
 
     // Translate
     this._queryID("translate")?.addEventListener("command", () => {
-      if (!getLastTranslateTask()) {
-        addTranslateTask(
+      let task = getActiveTextTask();
+      if (!task) {
+        task = addTranslateTask(
           (
             this._queryID(
               getPref("rawResultOrder") ? "result-text" : "raw-text",
@@ -136,7 +158,12 @@ export class TranslatorPanel extends PluginCEBase {
           )?.value,
         );
       }
-      this._addon.hooks.onTranslate(undefined, {
+      if (!task) {
+        return;
+      }
+      putTranslateTaskAtHead(task.id);
+      this._addon.data.popup.activeTaskId = task.id;
+      this._addon.hooks.onTranslate(task, {
         noCheckZoteroItemLanguage: true,
         noCache: true,
       });
@@ -144,7 +171,8 @@ export class TranslatorPanel extends PluginCEBase {
 
     // Language change
     this._queryID("langfrom")?.addEventListener("command", (e) => {
-      const newValue = (e.target as XUL.MenuList).value;
+      const newValue = (e.currentTarget as XUL.MenuList).value;
+      if (!newValue) return;
       setPref("sourceLanguage", newValue);
       const itemID = this.item?.id;
       if (itemID) {
@@ -159,11 +187,18 @@ export class TranslatorPanel extends PluginCEBase {
       const langto = getPref("targetLanguage") as string;
       setPref("targetLanguage", langfrom);
       setPref("sourceLanguage", langto);
+      const itemID = this.item?.id;
+      if (itemID) {
+        this._addon.data.translate.cachedSourceLanguage[Number(itemID)] =
+          langto;
+      }
       this._addon.hooks.onReaderTabPanelRefresh();
     });
 
     this._queryID("langto")?.addEventListener("command", (e) => {
-      setPref("targetLanguage", (e.target as XUL.MenuList).value);
+      const newValue = (e.currentTarget as XUL.MenuList).value;
+      if (!newValue) return;
+      setPref("targetLanguage", newValue);
       this._addon.hooks.onReaderTabPanelRefresh();
     });
 
@@ -186,10 +221,14 @@ export class TranslatorPanel extends PluginCEBase {
       const reverseRawResult = getPref("rawResultOrder");
       if (!reverseRawResult) {
         task.raw = (e.target as HTMLTextAreaElement).value;
+        task.secondPass?.cancel?.();
+        task.secondPass = undefined;
+        task.primaryResult = undefined;
       } else {
         task.result = (e.target as HTMLTextAreaElement).value;
       }
       putTranslateTaskAtHead(task.id);
+      this._addon.data.popup.activeTaskId = task.id;
     });
 
     this._queryID("result-text")?.addEventListener("input", (e) => {
@@ -212,8 +251,12 @@ export class TranslatorPanel extends PluginCEBase {
         task.result = (e.target as HTMLTextAreaElement).value;
       } else {
         task.raw = (e.target as HTMLTextAreaElement).value;
+        task.secondPass?.cancel?.();
+        task.secondPass = undefined;
+        task.primaryResult = undefined;
       }
       putTranslateTaskAtHead(task.id);
+      this._addon.data.popup.activeTaskId = task.id;
     });
 
     // Auto translate
@@ -227,6 +270,17 @@ export class TranslatorPanel extends PluginCEBase {
       this._addon.hooks.onReaderTabPanelRefresh();
     });
 
+    // Secondary translation service. Empty value disables the second pass.
+    this._queryID("second-pass-service")?.addEventListener(
+      "command",
+      (event) => {
+        this._addon.data.translate.services.setSecondPassService(
+          menuValueToServiceId((event.currentTarget as XUL.MenuList).value),
+          { persist: false },
+        );
+      },
+    );
+
     // Concat
     this._queryID("concat")?.addEventListener("command", (e) => {
       this._addon.data.translate.concatCheckbox = (
@@ -236,10 +290,13 @@ export class TranslatorPanel extends PluginCEBase {
     });
 
     this._queryID("clear-concat")?.addEventListener("command", () => {
-      const task = getLastTranslateTask();
+      const task = getActiveTextTask();
       if (task) {
         task.raw = "";
         task.result = "";
+        task.secondPass?.cancel?.();
+        task.secondPass = undefined;
+        task.primaryResult = undefined;
         task.extraTasks.forEach((t) => {
           t.result = "";
         });
@@ -349,18 +406,21 @@ export class TranslatorPanel extends PluginCEBase {
    * Hides services that require API keys but haven't been configured.
    */
   _filterUnconfiguredServices() {
-    const menuPopup = this._queryID("services")?.querySelector("menupopup");
-    if (!menuPopup) return;
+    const menuPopups = ["services", "second-pass-service"]
+      .map((id) => this._queryID(id)?.querySelector("menupopup"))
+      .filter(Boolean) as Element[];
+    if (!menuPopups.length) return;
 
-    const menuItems = menuPopup.querySelectorAll("menuitem");
     const hideUnconfigured = getPref("hideUnconfiguredServices") as boolean;
     const unconfiguredIds = hideUnconfigured
       ? services.getUnconfiguredServiceIds()
       : null;
 
-    menuItems.forEach((item) => {
-      const serviceId = item.getAttribute("value");
-      (item as HTMLElement).hidden = !!unconfiguredIds?.has(serviceId || "");
+    menuPopups.forEach((menuPopup) => {
+      menuPopup.querySelectorAll("menuitem").forEach((item) => {
+        const serviceId = item.getAttribute("value");
+        (item as HTMLElement).hidden = !!unconfiguredIds?.has(serviceId || "");
+      });
     });
   }
 
@@ -382,7 +442,19 @@ export class TranslatorPanel extends PluginCEBase {
     };
     const setValue = (type: string, value: string) => {
       const elem = this._queryID(type) as XUL.Textbox;
-      elem.value = value;
+      if (elem.value !== value) {
+        elem.value = value;
+      }
+    };
+    const setMenuValue = (type: string, value: string) => {
+      const elem = this._queryID(type) as XUL.MenuList | null;
+      if (
+        elem &&
+        (elem.value !== value ||
+          elem.selectedItem?.getAttribute("value") !== value)
+      ) {
+        elem.value = value;
+      }
     };
     const setPalceHolder = (type: string, placeholder: string) => {
       const elem = this._queryID(type) as XUL.Textbox;
@@ -404,11 +476,19 @@ export class TranslatorPanel extends PluginCEBase {
     // Filter unconfigured services from dropdown if preference is enabled
     this._filterUnconfiguredServices();
 
-    setValue("services", getPref("translateSource") as string);
-
     const { fromLanguage, toLanguage } = autoDetectLanguage(this.item);
-    setValue("langfrom", fromLanguage);
-    setValue("langto", toLanguage);
+    setMenuValue(
+      "services",
+      this._addon.data.translate.services.getPrimaryService(),
+    );
+    setMenuValue(
+      "second-pass-service",
+      serviceIdToMenuValue(
+        this._addon.data.translate.services.getSecondPassService(),
+      ),
+    );
+    setMenuValue("langfrom", fromLanguage);
+    setMenuValue("langto", toLanguage);
 
     setCheckBox("auto-trans-selection", getPref("enableAuto") as boolean);
     setCheckBox("auto-trans-annotation", getPref("enableComment") as boolean);
@@ -426,22 +506,15 @@ export class TranslatorPanel extends PluginCEBase {
       reverseRawResult ? "Select or type to translate" : "",
     );
 
-    const lastTask = getLastTranslateTask();
+    // Both the panel and the reader popup follow the same active text task.
+    const lastTask = getActiveTextTask();
     if (!lastTask) {
       return;
     }
     // For manually update translation task
     this._taskID = lastTask.id;
 
-    if (
-      lastTask.type === "text" ||
-      (lastTask.raw === "" && lastTask.result === "")
-    ) {
-      setValue("raw-text", reverseRawResult ? lastTask.result : lastTask.raw);
-      setValue(
-        "result-text",
-        reverseRawResult ? lastTask.raw : lastTask.result,
-      );
-    }
+    setValue("raw-text", reverseRawResult ? lastTask.result : lastTask.raw);
+    setValue("result-text", reverseRawResult ? lastTask.raw : lastTask.result);
   }
 }
