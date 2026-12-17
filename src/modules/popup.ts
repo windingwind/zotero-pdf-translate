@@ -5,6 +5,17 @@ import { getPref, setPref } from "../utils/prefs";
 import { addTranslateTask, getLastTranslateTask } from "../utils/task";
 import { slice } from "../utils/str";
 
+/**
+ * Get the context pane of the main window that hosts the reader popup.
+ * Zotero 11 can have multiple main windows and reader tabs can move between
+ * them, so resolve it from the popup's document at the time of use.
+ */
+function getContextPane(doc: Document) {
+  const win = ((doc.defaultView?.browsingContext as any)?.topChromeWindow ??
+    Zotero.getMainWindow()) as _ZoteroTypes.MainWindow | null;
+  return win?.ZoteroContextPane;
+}
+
 export function updateReaderPopup() {
   const popup = addon.data.popup.currentPopup;
   if (!popup) {
@@ -106,10 +117,7 @@ export function updateReaderPopup() {
   }px`;
 
   const enableAddToNote = getPref("enableNote") as boolean;
-  if (
-    !Zotero.getMainWindow().ZoteroContextPane.activeEditor ||
-    !enableAddToNote
-  ) {
+  if (!getContextPane(popup.ownerDocument)?.activeEditor || !enableAddToNote) {
     updateHidden(addToNoteButton, true);
   }
 
@@ -128,8 +136,6 @@ export function buildReaderPopup(
     `${config.addonRef}-prefix`,
     `${config.addonRef}-${reader._instanceID}`,
   );
-
-  const ZoteroContextPane = Zotero.getMainWindow().ZoteroContextPane;
 
   const colors = popup.querySelector(".colors") as HTMLDivElement;
   colors.style.width = "100%";
@@ -293,8 +299,7 @@ export function buildReaderPopup(
             {
               type: "click",
               listener: async (ev) => {
-                const noteEditor =
-                  ZoteroContextPane && ZoteroContextPane.activeEditor;
+                const noteEditor = getContextPane(doc)?.activeEditor;
                 if (!noteEditor) {
                   return;
                 }

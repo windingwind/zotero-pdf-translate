@@ -14,6 +14,9 @@ export function registerPrefsWindow() {
   Zotero.PreferencePanes.register({
     pluginID: config.addonID,
     src: rootURI + "chrome/content/preferences.xhtml",
+    // Registers the pane's load handler; inline handlers are blocked by the
+    // chrome baseline CSP in Zotero 11 (Firefox 153)
+    scripts: [`chrome://${config.addonRef}/content/scripts/preferences.js`],
     label: getString("pref-title"),
     image: `chrome://${config.addonRef}/content/icons/favicon.png`,
     helpURL: homepage,
@@ -255,23 +258,23 @@ function buildPrefsPane() {
   doc
     .querySelector(`#${makeId("reset-titleTranslation")}`)
     ?.addEventListener("command", (e: Event) => {
-      ztoolkit
-        .getGlobal("ZoteroPane")
-        .getSelectedItems()
-        .forEach((item) => {
+      // The most recent main window may have no library view in Zotero 11
+      (Zotero.getActiveZoteroPane()?.getSelectedItems() ?? []).forEach(
+        (item) => {
           ztoolkit.ExtraField.setExtraField(item, "titleTranslation", "");
-        });
+        },
+      );
     });
 
   doc
     .querySelector(`#${makeId("reset-abstractTranslation")}`)
     ?.addEventListener("command", (e: Event) => {
-      ztoolkit
-        .getGlobal("ZoteroPane")
-        .getSelectedItems()
-        .forEach((item) => {
+      // The most recent main window may have no library view in Zotero 11
+      (Zotero.getActiveZoteroPane()?.getSelectedItems() ?? []).forEach(
+        (item) => {
           ztoolkit.ExtraField.setExtraField(item, "abstractTranslation", "");
-        });
+        },
+      );
     });
 
   doc

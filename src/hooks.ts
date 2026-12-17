@@ -61,6 +61,8 @@ async function onStartup() {
 
   registerReaderTabPanel();
 
+  registerMenu();
+
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
   );
@@ -92,8 +94,6 @@ async function onMainWindowLoad(win: Window): Promise<void> {
   (win as any).MozXULElement.insertFTLIfNeeded(
     `${config.addonRef}-mainWindow.ftl`,
   );
-
-  registerMenu();
 
   win.document.addEventListener("focusout", (ev) => {
     if (ev.target !== win.document) {
@@ -162,12 +162,18 @@ function onPrefsLoad(event: Event) {
   registerPrefsScripts((event.target as Element).ownerDocument!.defaultView!);
 }
 
-function onShortcuts(type: string) {
+function onShortcuts(type: string, win?: _ZoteroTypes.MainWindow) {
   switch (type) {
     case "library":
       {
+        // Use the library view of the window the shortcut was pressed in,
+        // not another window's active pane
+        const pane = win ? win.ZoteroPane : Zotero.getActiveZoteroPane();
+        if (!pane || !(pane as any).libraryView) {
+          return;
+        }
         addon.hooks.onTranslateInBatch(
-          (Zotero.getActiveZoteroPane()?.getSelectedItems(true) || [])
+          (pane.getSelectedItems(true) || [])
             .map((id) => addTranslateTitleTask(id, true))
             .filter((task) => task) as TranslateTask[],
           { noDisplay: true, noCache: true },

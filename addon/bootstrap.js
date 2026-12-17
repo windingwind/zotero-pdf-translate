@@ -36,8 +36,10 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
   };
   ctx._globalThis = ctx;
 
+  // Load through the registered chrome:// URL: Zotero 11 (Firefox 153)
+  // refuses jar:file: subscript loads unless explicitly allowed
   Services.scriptloader.loadSubScript(
-    `${rootURI}/chrome/content/scripts/__addonRef__.js`,
+    "chrome://__addonRef__/content/scripts/__addonRef__.js",
     ctx,
   );
 }
