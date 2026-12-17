@@ -121,12 +121,12 @@ describe("Item language inference policy", function () {
     assert.equal(autoDetectLanguage(null).fromLanguage, "en-US");
   });
 
-  function task(langfrom?: string): TranslateTask {
+  function task(langfrom?: string, raw = "Sample text"): TranslateTask {
     return {
       id: "language-policy-test",
       type: "text",
       itemId: item.id,
-      raw: "Sample text",
+      raw,
       result: "",
       audio: [],
       service: "test",
@@ -155,5 +155,113 @@ describe("Item language inference policy", function () {
     assert.isTrue(data.langfromInferred);
     assert.equal(data.status, "success");
     assert.equal(writes, 0);
+  });
+
+  describe("Raw text language inference", function () {
+    const russian = fixtures.find((fixture) => fixture.expected === "ru")!;
+    const chinese = fixtures.find((fixture) => fixture.expected === "zh")!;
+    const english = fixtures.find((fixture) => fixture.expected === "en")!;
+
+    // No usable metadata: language field empty, abstract and title too
+    // short to infer from, so only the selected text can identify the
+    // source language.
+    beforeEach(function () {
+      fields = { language: "", abstractNote: "paper", title: "main.pdf" };
+    });
+
+    it("infers Russian from a substantial selection without metadata", async function () {
+      const data = task(undefined, russian.text);
+      const runner = new TranslateTaskRunner(() => {});
+      await runner.run(data);
+      assert.equal(data.langfrom, "ru");
+      assert.equal(data.langto, "zh-CN");
+      assert.isTrue(data.langfromInferred);
+      assert.equal(data.status, "success");
+      assert.equal(fields.language, "");
+      assert.equal(writes, 0);
+    });
+
+    it("does not adopt an inferred language matching the target", async function () {
+      const data = task(undefined, chinese.text);
+      const runner = new TranslateTaskRunner(() => {});
+      await runner.run(data);
+      assert.equal(data.langfrom, "en-US");
+      assert.equal(data.langto, "zh-CN");
+      assert.isNotTrue(data.langfromInferred);
+      assert.equal(data.status, "success");
+      assert.equal(writes, 0);
+    });
+
+    it("does not infer from a selection below 40 letters", async function () {
+      const data = task(undefined, "Исследователи измеряли температуру");
+      const runner = new TranslateTaskRunner(() => {});
+      await runner.run(data);
+      assert.equal(data.langfrom, "en-US");
+      assert.isNotTrue(data.langfromInferred);
+      assert.equal(data.status, "success");
+    });
+
+    it("does not infer from the raw text when auto-detection is disabled", async function () {
+      setPref("enableAutoDetectLanguage", false);
+      const data = task(undefined, russian.text);
+      const runner = new TranslateTaskRunner(() => {});
+      await runner.run(data);
+      assert.equal(data.langfrom, "en-US");
+      assert.equal(data.langto, "zh-CN");
+      assert.isNotTrue(data.langfromInferred);
+      assert.equal(data.status, "success");
+      assert.equal(writes, 0);
+    });
+
+    it("keeps the configured source when the selection matches it", async function () {
+      const data = task(undefined, english.text);
+      const runner = new TranslateTaskRunner(() => {});
+      await runner.run(data);
+      assert.equal(data.langfrom, "en-US");
+      assert.isNotTrue(data.langfromInferred);
+      assert.equal(data.status, "success");
+    });
+
+    it("prefers the selection over a conflicting metadata inference", async function () {
+      const french = fixtures.find((fixture) => fixture.expected === "fr")!;
+      fields.title = french.text;
+      const data = task(undefined, russian.text);
+      const runner = new TranslateTaskRunner(() => {});
+      await runner.run(data);
+      assert.equal(data.langfrom, "ru");
+      assert.isTrue(data.langfromInferred);
+      assert.equal(writes, 0);
+    });
+
+    it("does not override an explicit source language", async function () {
+      const data = task("de", russian.text);
+      const runner = new TranslateTaskRunner(() => {});
+      await runner.run(data);
+      assert.equal(data.langfrom, "de");
+      assert.equal(data.langto, "zh-CN");
+      assert.isNotTrue(data.langfromInferred);
+      assert.equal(data.status, "success");
+    });
+
+    it("does not override a manually cached item source", async function () {
+      Zotero.PDFTranslate.data.translate.cachedSourceLanguage[item.id] = "es";
+      const data = task(undefined, russian.text);
+      const runner = new TranslateTaskRunner(() => {});
+      await runner.run(data);
+      assert.equal(data.langfrom, "es");
+      assert.isNotTrue(data.langfromInferred);
+      assert.equal(data.status, "success");
+      assert.equal(writes, 0);
+    });
+
+    it("infers from the raw text when there is no item", async function () {
+      const data = task(undefined, russian.text);
+      data.itemId = undefined;
+      const runner = new TranslateTaskRunner(() => {});
+      await runner.run(data);
+      assert.equal(data.langfrom, "ru");
+      assert.isTrue(data.langfromInferred);
+      assert.equal(data.status, "success");
+    });
   });
 });

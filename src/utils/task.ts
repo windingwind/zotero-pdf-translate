@@ -136,13 +136,18 @@ export class TranslateTaskRunner {
     // @ts-ignore - Plugin instance is not typed
     const addon = Zotero[config.addonInstance] as Addon;
     const ztoolkit = addon.data.ztoolkit;
+    // A source language set by the caller for a new task is explicit and
+    // must not be overridden by inference. On a rerun the language settings
+    // are refreshed from the preferences below, as before.
+    const hasExplicitLangfrom = !!data.langfrom && !data.processed;
+    let hasManualLangfrom = false;
     if (!data.langfrom || !data.langto) {
       ztoolkit.log("try auto detect language");
-      const { fromLanguage, toLanguage, isInferred } = autoDetectLanguage(
-        Zotero.Items.get(data.itemId || -1) || null,
-      );
+      const { fromLanguage, toLanguage, isInferred, isManual } =
+        autoDetectLanguage(Zotero.Items.get(data.itemId || -1) || null);
       if (!data.langfrom) {
         data.langfrom = fromLanguage;
+        hasManualLangfrom = !!isManual;
         if (isInferred) {
           data.langfromInferred = true;
         }
@@ -153,6 +158,18 @@ export class TranslateTaskRunner {
     // If the task is not new, update language settings
     if (data.processed) {
       updateTranslateTaskLang(data);
+    }
+
+    // Item metadata may be missing or wrong, so a substantial selection is
+    // stronger evidence for its own source language. Infer from the raw
+    // text itself, unless the source was chosen explicitly for this task
+    // or manually for this item.
+    if (
+      !hasExplicitLangfrom &&
+      !hasManualLangfrom &&
+      applyRawTextLanguageInference(data)
+    ) {
+      ztoolkit.log("use raw text autoDetect", data.langfrom);
     }
 
     data.callerID = data.callerID || config.addonID;
@@ -403,6 +420,38 @@ export function getLastTranslateTask<
 }
 
 /**
+ * Infer the source language from the raw text to be translated.
+ *
+ * Only applies when auto-detection is enabled. `inferLanguage` abstains
+ * below 40 letters, so short selections keep the configured source. The
+ * inferred language is adopted only when it differs from both the current
+ * source and the target language (compared by major subtag, as in
+ * `autoDetectLanguage`), and is marked as inferred so that reruns keep it
+ * and services can fall back if they do not support it. The item language
+ * field is never written.
+ *
+ * @returns Whether the inferred language was adopted.
+ */
+function applyRawTextLanguageInference(task: TranslateTask): boolean {
+  if (!getPref("enableAutoDetectLanguage")) {
+    return false;
+  }
+  const inferredLanguage = inferLanguage(task.raw || "").code;
+  if (!inferredLanguage) {
+    return false;
+  }
+  const inferredMajor = inferredLanguage.split("-")[0];
+  const currentMajor = (task.langfrom || "").split("-")[0];
+  const targetMajor = (task.langto || "").split("-")[0];
+  if (inferredMajor === currentMajor || inferredMajor === targetMajor) {
+    return false;
+  }
+  task.langfrom = inferredLanguage;
+  task.langfromInferred = true;
+  return true;
+}
+
+/**
  * Update the task with the latest language settings.
  */
 export function updateTranslateTaskLang(task: TranslateTask) {
@@ -445,6 +494,9 @@ export function autoDetectLanguage(item: Zotero.Item | null) {
     return {
       fromLanguage: sourceLanguageCache,
       toLanguage,
+      // Chosen manually for this item in the panel; inference must not
+      // override it.
+      isManual: true,
     };
   }
   let isInferred = false;
