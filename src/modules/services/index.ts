@@ -29,6 +29,7 @@ import { Haici } from "./haici";
 import { HaiciDict } from "./haicidict";
 import { GramotaDict } from "./gramotadict";
 import { Huoshan } from "./huoshan";
+import { HuoshanMatx } from "./huoshan-matx";
 import { HuoshanWeb } from "./huoshanweb";
 import { Iciba } from "./iciba";
 import { LibreTranslate } from "./libretranslate";
@@ -79,6 +80,7 @@ const register: TranslateService[] = [
   Haici,
   HaiciDict,
   Huoshan,
+  HuoshanMatx,
   HuoshanWeb,
   Iciba,
   LibreTranslate,
