@@ -50,12 +50,17 @@ function parseSecret(secret: string) {
   return { secret: parts.join("#"), key: parts[0], accessKey: parts[1] };
 }
 
+const LANGUAGE_ALIASES = new Map([
+  ["iw", "he"],
+  ["no", "nb"],
+]);
+
 function mapLanguage(language: string) {
   const [primary, variant] = language.toLowerCase().split("-");
   const code =
     primary === "zh" && ["hant", "hk", "mo", "tw"].includes(variant)
       ? "zh-Hant"
-      : primary;
+      : (LANGUAGE_ALIASES.get(primary) ?? primary);
   if (!LANGUAGES.has(code)) {
     throw getString("service-huoshan-matx-error-language", {
       args: { language },

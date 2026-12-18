@@ -184,6 +184,21 @@ describe("Volcengine Machine Translation Large Model service", function () {
     assert.strictEqual(data.result, "Machine learning.");
   });
 
+  for (const [langfrom, langto, source, target] of [
+    ["iw", "no", "he", "nb"],
+    ["no", "iw", "nb", "he"],
+  ]) {
+    it(`normalizes ${langfrom} to ${source} and ${langto} to ${target}`, async function () {
+      const data = task({ langfrom, langto });
+      await HuoshanMatx.translate(data);
+      assert.deepEqual(JSON.parse(String(requests[0].options.body)), {
+        source_language: source,
+        target_language: target,
+        text_list: [data.raw],
+      });
+    });
+  }
+
   it("omits the source language when provider detection is enabled", async function () {
     setPref(AUTO_SOURCE_PREF, true);
     const data = task({ langfrom: "eo", langto: "zh-Hant-HK" });
