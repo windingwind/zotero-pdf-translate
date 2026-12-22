@@ -6,6 +6,7 @@ import { config } from "../../package.json";
 import Addon from "../addon";
 
 export interface TranslateTask {
+  glossaryRevision?: string;
   /**
    * Task id.
    */
