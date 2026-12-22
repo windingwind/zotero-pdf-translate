@@ -3,6 +3,32 @@
 </linkset>
 <vbox id="zotero-prefpane-__addonRef__">
   <groupbox>
+    <label><html:h2 data-l10n-id="pref-glossary-title" /></label>
+    <checkbox native="true" preference="__prefsPrefix__.glossary.enabled" data-l10n-id="pref-glossary-enabled" />
+    <html:style>
+      #__addonRef__-glossary-preview { width: 100%; min-width: 0; max-height: 190px; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--color-border, #ccc); border-radius: 5px; background: Field; color: FieldText; }
+      #__addonRef__-glossary-preview table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+      #__addonRef__-glossary-preview th, #__addonRef__-glossary-preview td { padding: 7px 8px; border-bottom: 1px solid var(--color-border, #ddd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+      #__addonRef__-glossary-preview th { position: sticky; top: 0; background: var(--color-background-secondary, #eee); z-index: 1; }
+      #__addonRef__-glossary-preview th:last-child, #__addonRef__-glossary-preview td:last-child { text-align: center; }
+    </html:style>
+    <html:div id="__addonRef__-glossary-preview" data-l10n-id="pref-glossary-preview">
+      <html:table>
+        <html:colgroup>
+          <html:col style="width: 18%" /><html:col style="width: 44%" /><html:col style="width: 25%" /><html:col style="width: 13%" />
+        </html:colgroup>
+        <html:thead><html:tr>
+          <html:th scope="col" data-l10n-id="pref-glossary-term" />
+          <html:th scope="col" data-l10n-id="pref-glossary-full" />
+          <html:th scope="col" data-l10n-id="pref-glossary-chinese" />
+          <html:th scope="col" data-l10n-id="pref-glossary-active" />
+        </html:tr></html:thead>
+        <html:tbody id="__addonRef__-glossary-rows" />
+      </html:table>
+    </html:div>
+    <button id="__addonRef__-glossary-manage" data-l10n-id="pref-glossary-manage" />
+  </groupbox>
+  <groupbox>
     <label><html:h2 data-l10n-id="pref-general"></html:h2></label>
     <checkbox
       id="__addonRef__-enableAuto"

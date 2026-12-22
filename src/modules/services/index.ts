@@ -1,3 +1,4 @@
+import { glossaryKey, glossaryProcessor } from "../../utils/glossary";
 import { TranslateService } from "./base";
 import {
   getString,
@@ -294,6 +295,7 @@ export class TranslationServices {
       // Check cache
       const cachedTask = addon.data.translate.queue.findLast((_t) => {
         return (
+          _t.glossaryRevision === glossaryKey() &&
           _t.status === "success" &&
           typeof _t.result === "string" &&
           _t.result.trim().length > 0 &&
@@ -327,8 +329,10 @@ export class TranslationServices {
       }
 
       // Run task
-      const runner = new TranslateTaskRunner(service.translate);
+      const runner = new TranslateTaskRunner(glossaryProcessor(service.translate));
+      const revision = glossaryKey();
       await runner.run(task);
+      task.glossaryRevision = revision;
 
       // Apply strip empty lines if enabled
       const stripEnabled = getPref("stripEmptyLines") as boolean;

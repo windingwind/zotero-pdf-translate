@@ -1,3 +1,38 @@
+# 自定义术语库增强版（非官方）
+
+本项目基于 [windingwind/zotero-pdf-translate](https://github.com/windingwind/zotero-pdf-translate) 修改，原项目作者为 windingwind。本修改版增加自定义术语库功能，沿用原项目 AGPL-3.0 许可证。
+
+## 版本要求
+
+Zotero 11.0–11.99.99。
+
+## 下载与安装
+
+前往 [Releases](https://github.com/zkun0929/zotero-pdf-translate/releases) 下载 `translate-for-zotero.xpi`。
+
+在 Zotero 中打开“工具 → 插件”，点击齿轮菜单，选择“从文件安装插件”，选中下载的 XPI 文件，完成后重启 Zotero。
+
+## 新增功能
+
+- 自定义术语的添加、编辑、删除、搜索及单条启用。
+- 支持英文全称展开、强制指定译文、保留原文、译文附带原文。
+- 支持 CSV 和 JSON 导入导出。
+- 阅读器选中文字后，可通过右键菜单添加到自定义术语库。
+- 在 Zotero 翻译设置中查看和管理术语。
+
+## 测试版说明
+
+- 与原插件使用相同 ID，安装时会替换原插件，不能并存。
+- 仍使用原作者的更新地址，官方更新可能覆盖此修改版。
+- 术语保护可能增加翻译请求次数，并影响句子连贯性。
+- 有重启后插件消失的反馈，原因仍在排查。
+- 已通过构建及独立逻辑测试，完整 Zotero 使用兼容性尚未验证。
+
+---
+
+以下为原项目说明。
+
+
 # ![Translate for Zotero](addon/chrome/content/icons/favicon.png)Translate for Zotero
 
 [![zotero target version](https://img.shields.io/badge/Zotero-7/8-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)

@@ -136,3 +136,16 @@ pref-about-version =
 
 pref-advanced-stripEmptyLines =
     .label = Strip empty lines and thinking from translation results
+
+pref-glossary-title = Custom glossary
+pref-glossary-enabled =
+    .label = Enable custom glossary
+pref-glossary-preview =
+    .aria-label = Saved glossary entries
+pref-glossary-manage =
+    .label = Manage terms (add, edit, import, export)
+
+pref-glossary-term = Term
+pref-glossary-full = Full name
+pref-glossary-chinese = Chinese
+pref-glossary-active = Enabled
