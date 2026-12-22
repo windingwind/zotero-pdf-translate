@@ -1,7 +1,9 @@
+import { glossaryDialog } from "./settings/glossary";
 import { config, homepage } from "../../package.json";
 import { LANG_CODE } from "../utils/config";
 import { getString } from "../utils/locale";
 import { getPref, setPref } from "../utils/prefs";
+import { readGlossary, saveGlossary } from "../utils/glossary";
 import {
   getServiceSecret,
   setServiceSecret,
@@ -14,6 +16,9 @@ export function registerPrefsWindow() {
   Zotero.PreferencePanes.register({
     pluginID: config.addonID,
     src: rootURI + "chrome/content/preferences.xhtml",
+    // This fragment uses XUL as its default namespace and html: prefixes.
+    // Zotero 10+ defaults plugin panes to XHTML unless explicitly requested.
+    defaultXUL: true,
     // Registers the pane's load handler; inline handlers are blocked by the
     // chrome baseline CSP in Zotero 11 (Firefox 153)
     scripts: [`chrome://${config.addonRef}/content/scripts/preferences.js`],
@@ -23,11 +28,50 @@ export function registerPrefsWindow() {
   });
 }
 
+const initializedPanes = new WeakSet<Element>();
+
 export function registerPrefsScripts(_window: Window) {
   // This function is called when the prefs window is opened
   addon.data.prefs.window = _window;
+  const pane = _window.document.getElementById(`zotero-prefpane-${config.addonRef}`);
+  if (!pane || initializedPanes.has(pane)) return;
   buildPrefsPane();
+  const doc = _window.document;
+  const preview = doc.getElementById(`${config.addonRef}-glossary-rows`)!;
+  const create = (tag: string) => doc.createElementNS("http://www.w3.org/1999/xhtml", tag);
+  const refreshGlossary = () => {
+    preview.replaceChildren();
+    try {
+      for (const entry of readGlossary()) {
+        const row = create("tr");
+        for (const text of [entry.source, entry.fullName, entry.target]) {
+          const cell = create("td"); cell.textContent = text; cell.setAttribute("title", text); row.append(cell);
+        }
+        const cell = create("td");
+        const enabled = create("input") as HTMLInputElement;
+        enabled.type = "checkbox"; enabled.checked = entry.enabled;
+        enabled.setAttribute("aria-label", `${getString("glossary-enabled")} ${entry.source}`);
+        enabled.addEventListener("change", () => {
+          try {
+            saveGlossary(readGlossary().map((e) => e.source === entry.source ? { ...e, enabled: enabled.checked } : e));
+          } catch (error) {
+            enabled.checked = entry.enabled;
+            Zotero.alert(_window, getString("glossary-title"), String(error));
+          }
+        });
+        cell.append(enabled); row.append(cell); preview.append(row);
+      }
+    } catch (error) {
+      const row = create("tr"); const cell = create("td");
+      cell.setAttribute("colspan", "4"); cell.textContent = getString("glossary-invalid");
+      row.append(cell); preview.append(row);
+    }
+  };
+  doc.getElementById(`${config.addonRef}-glossary-manage`)?.addEventListener("command", () => glossaryDialog());
+  _window.addEventListener("focus", refreshGlossary);
+  refreshGlossary();
   updatePrefsPaneDefault();
+  initializedPanes.add(pane);
 }
 
 function buildPrefsPane() {

@@ -1,3 +1,4 @@
+import { glossaryDialog } from "./settings/glossary";
 import { config } from "../../package.json";
 import { SVGIcon } from "../utils/config";
 import { addTranslateAnnotationTask } from "../utils/task";
@@ -10,6 +11,31 @@ export function registerReaderInitializer() {
       const { reader, doc, params, append } = event;
       addon.data.translate.selectedText = params.annotation.text.trim();
       addon.hooks.onReaderPopupShow(event);
+    },
+    config.addonID,
+  );
+
+  Zotero.Reader.registerEventListener(
+    "createViewContextMenu",
+    ({ reader, append }) => {
+      // Read the active view's current selection, never a previous popup's text.
+      const internal = reader._internalReader as unknown as {
+        canCopy?: boolean;
+        _lastViewPrimary?: boolean;
+        _state?: {
+          primaryViewSelectionPopup?: { annotation?: { text?: string } };
+          secondaryViewSelectionPopup?: { annotation?: { text?: string } };
+        };
+      };
+      const state = internal?._state;
+      const popup = internal?._lastViewPrimary === false
+        ? state?.secondaryViewSelectionPopup : state?.primaryViewSelectionPopup;
+      const source = popup?.annotation?.text?.trim();
+      if (!source || !internal.canCopy) return;
+      append({
+        label: getString("glossary-quick"),
+        onCommand: () => glossaryDialog(source),
+      });
     },
     config.addonID,
   );
