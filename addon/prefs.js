@@ -169,3 +169,6 @@ pref("__prefsPrefix__.customGPT3.customParams", "");
 pref("__prefsPrefix__.customGPT3.customHeaders", "");
 pref("__prefsPrefix__.customGPT3.temperature", "1.0");
 pref("__prefsPrefix__.customGPT3.thinkingLevel", "default");
+
+pref("__prefsPrefix__.glossary.enabled", false);
+pref("__prefsPrefix__.glossary.manifest", "");

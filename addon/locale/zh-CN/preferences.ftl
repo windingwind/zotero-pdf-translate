@@ -137,3 +137,16 @@ pref-about-version =
 pref-advanced-stripEmptyLines =
     .label = 从翻译结果中删除空行和思考内容
 
+
+pref-glossary-title = 自定义术语库
+pref-glossary-enabled =
+    .label = 启用自定义术语
+pref-glossary-preview =
+    .aria-label = 已保存的术语
+pref-glossary-manage =
+    .label = 管理术语（添加、编辑、导入、导出）
+
+pref-glossary-term = 术语
+pref-glossary-full = 全称
+pref-glossary-chinese = 中文
+pref-glossary-active = 启用
