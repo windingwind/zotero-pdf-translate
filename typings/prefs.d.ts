@@ -89,6 +89,7 @@ declare namespace _ZoteroTypes {
       "qwenmt.endPoint": string;
       "qwenmt.model": string;
       "qwenmt.domains": string;
+      "huoshan-matx.autoSource": boolean;
       "aliyun.action": string;
       "aliyun.scene": string;
       "enableMathRendering": boolean;

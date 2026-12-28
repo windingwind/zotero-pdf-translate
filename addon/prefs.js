@@ -101,6 +101,7 @@ pref(
 );
 pref("__prefsPrefix__.qwenmt.model", "qwen-mt-plus");
 pref("__prefsPrefix__.qwenmt.domains", "");
+pref("__prefsPrefix__.huoshan-matx.autoSource", false);
 pref("__prefsPrefix__.aliyun.action", "TranslateGeneral");
 pref("__prefsPrefix__.aliyun.scene", "general");
 
