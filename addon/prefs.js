@@ -116,7 +116,7 @@ pref(
   "__prefsPrefix__.claude.endPoint",
   "https://api.anthropic.com/v1/messages",
 );
-pref("__prefsPrefix__.claude.model", "claude-3-7-sonnet-20250219");
+pref("__prefsPrefix__.claude.model", "claude-sonnet-5-5");
 pref("__prefsPrefix__.claude.temperature", "0.3");
 pref(
   "__prefsPrefix__.claude.prompt",
