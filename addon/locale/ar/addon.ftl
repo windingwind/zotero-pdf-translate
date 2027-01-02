@@ -222,6 +222,7 @@ service-nllb-dialog-serveendpoint=نقطة نهاية nllb-serve
 service-nllb-dialog-apilabel=توثيق nllb-api
 service-nllb-dialog-servelabel=توثيق nllb-serve
 
+service-saetta=Saetta AI
 service-wordstalk=WordsTalk للترجمة الأكاديمية
 service-wordstalk-info=احصل على مفتاح شخصي من الرابط أدناه، والصقه في حقل المفتاح السري (Secret) في إعدادات الترجمة، ثم حدد نصًا لترجمته. تستهلك هذه الخدمة حصة الترجمة السريعة المدفوعة في WordsTalk. يُترجم النص الذي يحتوي على أحرف صينية (بما فيها أحرف الكانجي اليابانية) إلى الإنجليزية، ويُترجم غيره إلى الصينية المبسطة. لا ينطبق إعداد اللغة الهدف. الحد الأقصى 5,000 حرف لكل طلب.
 service-wordstalk-error-key=أدخل مفتاح WordsTalk الشخصي المفعّل من https://wordstalk.ai/connect-tools. تحقق من نسخ المفتاح كاملًا.

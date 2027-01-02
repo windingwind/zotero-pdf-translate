@@ -126,6 +126,7 @@ The default service is Google Translate. Currently, we support:
 | Gemini                         | Yes(free-)                    | [LLM-based](https://ai.google.dev/available_regions#available_languages)                                                                                                                   |
 | Qwen-MT                        | Yes(free-)                    | [LLM-based](https://help.aliyun.com/zh/model-studio/user-guide/machine-translation)                                                                                                        |
 | Claude                         | Yes                           | [LLM-based](https://docs.anthropic.com/claude/docs/getting-started-with-the-claude-api)                                                                                                    |
+| Saetta AI                      | Yes **[Paid]**                | [LLM-based](https://saettaai.com/?ref=zotero)                                                                                                                                              |
 | WordsTalk Academic Translation | Yes **[Paid]**                | Automatic: text containing Chinese characters → English; otherwise → simplified Chinese. [Setup](https://wordstalk.ai/connect-tools)                                                       |
 
 > If the service you want is not yet supported, please post an issue.
@@ -239,6 +240,9 @@ The secret format is `MY_APIKEY`.
 **Qwen-MT**  
 Apply [here](https://help.aliyun.com/zh/model-studio/user-guide/machine-translation).  
 The secret format is `MY_APIKEY`.
+
+**Saetta AI**  
+Make an API key [here](https://saettaai.com/account?tab=keys) and paste it into the Secret field. An API key needs a paid plan.
 
 **WordsTalk Academic Translation**  
 Get a personal key at [WordsTalk Connect Tools](https://wordstalk.ai/connect-tools) and paste it into the Secret field. Uses paid fast-translation quota, with a limit of 5,000 source characters per request. Text containing Chinese characters (including Japanese kanji) is translated into English; other text into simplified Chinese. The target-language selector does not apply. Check the account balance before retrying a timeout, as the request may already have been processed.
