@@ -222,6 +222,10 @@ service-nllb-dialog-serveendpoint=nllb-serve 接口
 service-nllb-dialog-apilabel=nllb-api 文档
 service-nllb-dialog-servelabel=nllb-serve 文档
 
+service-saetta=Saetta AI
+service-saetta-info=请将 Saetta AI 账户中的 API 密钥填入「密钥」栏。API 密钥需要付费套餐。
+service-saetta-error-key=请填写从 https://saettaai.com/account?tab=keys 获取的 API 密钥。
+service-saetta-error-empty=Saetta AI 未返回译文，请重试。
 service-wordstalk=WordsTalk学术翻译
 service-wordstalk-info=通过下方链接获取个人密钥，填入翻译设置的「密钥」栏，即可选中文字翻译。使用 WordsTalk 付费快速额度。原文含汉字（包括日文汉字）时译为英语，否则译为简体中文；插件的目标语言设置不生效。每次最多 5,000 字符。
 service-wordstalk-error-key=请填写从 https://wordstalk.ai/connect-tools 获取的有效个人密钥，确认完整复制且密钥已启用。

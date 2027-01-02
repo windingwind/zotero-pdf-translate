@@ -222,6 +222,10 @@ service-nllb-dialog-serveendpoint=nllb-serve EndPoint
 service-nllb-dialog-apilabel=nllb-api Docs
 service-nllb-dialog-servelabel=nllb-serve Docs
 
+service-saetta=Saetta AI
+service-saetta-info=Paste the API key from your Saetta AI account into the Secret field. An API key needs a paid plan.
+service-saetta-error-key=Enter the API key from https://saettaai.com/account?tab=keys
+service-saetta-error-empty=Saetta AI returned no translation. Please try again.
 service-wordstalk=WordsTalk Academic Translation
 service-wordstalk-info=Get a personal key from the link below, paste it into the Secret field in Translation settings, then select text to translate. Uses paid WordsTalk fast-translation quota. Text containing Chinese characters (including Japanese kanji) is translated into English; other text into simplified Chinese. The target-language setting does not apply. Up to 5,000 characters per request.
 service-wordstalk-error-key=Enter an enabled WordsTalk personal key from https://wordstalk.ai/connect-tools. Check that the full key was copied correctly.

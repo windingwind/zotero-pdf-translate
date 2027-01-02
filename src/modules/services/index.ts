@@ -40,6 +40,7 @@ import { Nllb } from "./nllb";
 import { Openl } from "./openl";
 import { Pot } from "./pot";
 import { QwenMT } from "./qwenmt";
+import { Saetta } from "./saetta";
 import { WeblioDict } from "./webliodict";
 import { WordsTalk } from "./wordstalk";
 import { XFfrans } from "./xftrans";
@@ -90,6 +91,7 @@ const register: TranslateService[] = [
   Openl,
   Pot,
   QwenMT,
+  Saetta,
   Tencent,
   TencentTransmart,
   WeblioDict,
@@ -395,8 +397,7 @@ export class TranslationServices {
           {
             if (item) {
               const savePosition = getPref("annotationTranslationPosition") as
-                | "comment"
-                | "body";
+                "comment" | "body";
               const savePositionInBody = getPref(
                 "annotationTranslationPositionInBody",
               ) as "before" | "after";
